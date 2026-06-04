@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinguaSwift — Interactive Real-time Translator</title>
+  
+  <!-- Modern Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── Design System & Variables ── */
+    *, *::before, *::after { 
+      box-sizing: border-box; 
+      margin: 0; 
+      padding: 0; 
+    }
+
+    :root {
+      --bg: #05070f;
+      --surface: rgba(13, 17, 38, 0.45);
+      --surface-card: rgba(18, 22, 47, 0.6);
+      --surface-input: rgba(8, 10, 24, 0.4);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(99, 102, 241, 0.45);
+      
+      --accent: #6366f1; /* Indigo */
+      --accent-rgb: 99, 102, 241;
+      --accent-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+      --accent-glow: rgba(99, 102, 241, 0.15);
+
+      --accent2: #ec4899; /* Pink */
+      --accent2-gradient: linear-gradient(135deg, #ec4899 0%, #f43f5e 100%);
+      
+      --kn-accent: #f59e0b; /* Amber */
+      --kn-gradient: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      
+      --hi-accent: #10b981; /* Emerald */
+      --hi-gradient: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      
+      --text: #f3f4f6;
+      --text-dim: #9ca3af;
+      --text-dimmer: #4b5563;
+      
+      --radius-lg: 24px;
+      --radius-md: 16px;
+      --radius-sm: 10px;
+      
+      --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.5);
+      --shadow-glow: 0 0 30px rgba(99, 102, 241, 0.2);
+      
+      --transition-smooth: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      --transition-bounce: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 40px 20px 80px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ── Background & Canvas Overlay ── */
+    #canvas-particles {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+      z-index: -1;
+      background: 
+        radial-gradient(circle 800px at var(--mouse-x, 50%) var(--mouse-y, 30%), rgba(99, 102, 241, 0.12), transparent 80%),
+        radial-gradient(circle 500px at var(--mouse-x, 50%) var(--mouse-y, 30%), rgba(236, 72, 153, 0.06), transparent 70%),
+        radial-gradient(circle 600px at 80% 80%, rgba(16, 185, 129, 0.04), transparent 60%);
+      transition: background 0.1s ease-out;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(13, 17, 38, 0.3);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.25);
+      border-radius: 4px;
+      border: 2px solid var(--bg);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(99, 102, 241, 0.45);
+    }
+
+    /* ── Header Area ── */
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+      z-index: 10;
+      position: relative;
+    }
+    
+    .logo-container {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+
+    .logo-icon {
+      width: 52px;
+      height: 52px;
+      background: var(--accent-gradient);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.35);
+      animation: float 4s ease-in-out infinite;
+      position: relative;
+    }
+
+    .logo-icon::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 20px;
+      border: 2px solid transparent;
+      background: linear-gradient(135deg, rgba(99,102,241,0.5), rgba(236,72,153,0.5)) border-box;
+      mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+      -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0.8;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(5deg); }
+    }
+
+    h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #ffffff 0%, #e0e7ff 50%, #c7d2fe 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 2px 10px rgba(0,0,0,0.3));
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--text-dim);
+      margin-top: 6px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+    }
+
+    .lang-badges {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      margin-top: 16px;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 20px;
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(10px);
+    }
+    .badge-en { background: rgba(99, 102, 241, 0.15); color: #a5b4fc; border: 1px solid rgba(99, 102, 241, 0.25); }
+    .badge-arrow { color: var(--text-dimmer); font-size: 16px; font-weight: 700; }
+    .badge-kn { background: rgba(245, 158, 11, 0.12); color: #fde047; border: 1px solid rgba(245, 158, 11, 0.25); }
+    .badge-hi { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.25); }
+
+    /* ── Main Application Card ── */
+    .card-wrapper {
+      width: 100%;
+      max-width: 880px;
+      z-index: 10;
+      position: relative;
+    }
+
+    .card {
+      width: 100%;
+      background: var(--surface);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: border-color 0.3s ease;
+    }
+
+    /* Inner Dynamic Glowing Spotlight */
+    .card::before {
+      content: '';
+      position: absolute;
+      top: -1px; left: -1px; right: -1px; bottom: -1px;
+      border-radius: var(--radius-lg);
+      z-index: -1;
+      pointer-events: none;
+      background: radial-gradient(circle 220px at var(--card-glow-x, 0px) var(--card-glow-y, 0px), rgba(99, 102, 241, 0.22), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    .card:hover::before {
+      opacity: 1;
+    }
+
+    /* ── Suggestion Chips (Try these) ── */
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 24px 28px 8px;
+      align-items: center;
+    }
+    
+    .suggestions-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dimmer);
+      margin-right: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .suggestions-label svg {
+      width: 12px;
+      height: 12px;
+      stroke: var(--text-dimmer);
+    }
+
+    .suggestion-chip {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 30px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      color: var(--text-dim);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: var(--transition-bounce);
+      user-select: none;
+    }
+
+    .suggestion-chip:hover {
+      transform: translateY(-2px) scale(1.05);
+      border-color: var(--accent-focus, rgba(99, 102, 241, 0.5));
+      color: #fff;
+      background: rgba(99, 102, 241, 0.12);
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
+    }
+
+    .suggestion-chip:active {
+      transform: translateY(0) scale(0.95);
+    }
+
+    /* ── Input Section ── */
+    .input-section {
+      padding: 20px 28px 24px;
+      position: relative;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-label::before {
+      content: '';
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .textarea-wrapper {
+      position: relative;
+      background: var(--surface-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      transition: var(--transition-smooth);
+      box-shadow: inset 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    .textarea-wrapper:focus-within {
+      border-color: var(--border-focus);
+      box-shadow: 
+        inset 0 2px 8px rgba(0,0,0,0.3),
+        0 0 20px rgba(99, 102, 241, 0.15);
+      background: rgba(8, 10, 24, 0.6);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 18px;
+      font-weight: 400;
+      line-height: 1.6;
+      resize: none;
+      caret-color: var(--accent);
+    }
+    textarea::placeholder { 
+      color: var(--text-dimmer); 
+    }
+
+    .input-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      position: relative;
+    }
+
+    .char-counter-container {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 60%;
+    }
+
+    .char-count {
+      font-size: 12px;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    .char-progress-bar {
+      height: 3px;
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border-radius: 20px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .char-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-gradient);
+      border-radius: 20px;
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+
+    .char-progress-fill.warning {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+    }
+
+    .btn-clear {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dim);
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      padding: 8px 18px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition-bounce);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-clear svg {
+      width: 12px;
+      height: 12px;
+      stroke: var(--text-dim);
+      transition: var(--transition-bounce);
+    }
+    .btn-clear:hover { 
+      background: rgba(239, 68, 68, 0.1); 
+      color: #ef4444; 
+      border-color: rgba(239, 68, 68, 0.3);
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.1);
+    }
+    .btn-clear:hover svg {
+      stroke: #ef4444;
+      transform: rotate(90deg);
+    }
+
+    /* ── Status Bar ── */
+    .status-bar {
+      padding: 12px 28px;
+      background: rgba(8, 10, 24, 0.3);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+    }
+    
+    .status-dot {
+      width: 10px; 
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--text-dimmer);
+      box-shadow: 0 0 0 rgba(255, 255, 255, 0);
+      transition: var(--transition-smooth);
+    }
+    .status-dot.loading { 
+      background: var(--accent); 
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulse 1s infinite alternate; 
+    }
+    .status-dot.success { 
+      background: var(--hi-accent); 
+      box-shadow: 0 0 10px var(--hi-accent);
+    }
+    .status-dot.error { 
+      background: #f43f5e; 
+      box-shadow: 0 0 10px #f43f5e;
+    }
+    @keyframes pulse { 
+      0% { opacity: 0.4; transform: scale(0.9); } 
+      100% { opacity: 1; transform: scale(1.1); } 
+    }
+
+    .status-text {
+      font-size: 12px;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    /* ── Translations Grid ── */
+    .translations {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: rgba(8, 10, 24, 0.15);
+    }
+    @media (max-width: 768px) {
+      .translations { 
+        grid-template-columns: 1fr; 
+      }
+    }
+
+    .lang-block {
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+    .lang-block:first-child {
+      border-right: 1px solid var(--border);
+    }
+    @media (max-width: 768px) {
+      .lang-block:first-child {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    .lang-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    
+    .lang-name {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .lang-dot-kn { width: 8px; height: 8px; border-radius: 50%; background: var(--kn-accent); box-shadow: 0 0 8px var(--kn-accent); }
+    .lang-dot-hi { width: 8px; height: 8px; border-radius: 50%; background: var(--hi-accent); box-shadow: 0 0 8px var(--hi-accent); }
+
+    .action-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-action {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition-bounce);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+    }
+    .btn-action svg {
+      width: 13px;
+      height: 13px;
+      stroke: var(--text-dim);
+      fill: none;
+      transition: var(--transition-bounce);
+    }
+    .btn-action:hover {
+      background: var(--surface-card);
+      border-color: rgba(255,255,255,0.15);
+      color: #fff;
+      transform: translateY(-2px);
+    }
+    .btn-action:hover svg {
+      stroke: #fff;
+      transform: scale(1.1);
+    }
+    .btn-action:active {
+      transform: translateY(0);
+    }
+
+    /* Specific copies when active */
+    .btn-action.copied {
+      border-color: var(--hi-accent);
+      color: #fff;
+      background: rgba(16, 185, 129, 0.12);
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
+    }
+    .btn-action.copied svg {
+      stroke: var(--hi-accent);
+    }
+
+    .btn-action.speaking {
+      border-color: var(--accent);
+      color: #fff;
+      background: rgba(99, 102, 241, 0.15);
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
+    }
+    .btn-action.speaking svg {
+      stroke: var(--accent);
+      animation: speakPulse 1.2s infinite alternate;
+    }
+    @keyframes speakPulse {
+      0% { transform: scale(1); opacity: 0.7; }
+      100% { transform: scale(1.15); opacity: 1; }
+    }
+
+    .translation-text {
+      font-size: 22px;
+      line-height: 1.65;
+      min-height: 90px;
+      word-break: break-word;
+      transition: opacity 0.25s;
+      position: relative;
+    }
+    .kn-text { font-family: 'Noto Sans Kannada', sans-serif; color: #fef08a; font-weight: 500; }
+    .hi-text { font-family: 'Noto Sans Devanagari', sans-serif; color: #a7f3d0; font-weight: 500; }
+    
+    .placeholder-text { 
+      color: var(--text-dimmer); 
+      font-size: 15px; 
+      font-style: italic; 
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 400;
+    }
+    .loading-text { 
+      color: var(--text-dimmer); 
+      font-size: 15px; 
+      font-family: 'Plus Jakarta Sans', sans-serif; 
+    }
+
+    /* Skeleton shimmer */
+    .skeleton-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      margin-top: 4px;
+    }
+    .skeleton {
+      height: 24px; 
+      border-radius: var(--radius-sm);
+      background: linear-gradient(90deg, rgba(26,30,56,0.3) 25%, rgba(42,48,84,0.4) 50%, rgba(26,30,56,0.3) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+    .skeleton:nth-child(1) { width: 90%; }
+    .skeleton:nth-child(2) { width: 65%; }
+    @keyframes shimmer { 
+      0% { background-position: 200% 0; } 
+      100% { background-position: -200% 0; } 
+    }
+
+    .romanized {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--text-dimmer);
+      letter-spacing: 0.02em;
+      border-top: 1px dashed rgba(255,255,255,0.04);
+      padding-top: 10px;
+    }
+
+    /* ── Tip Footer ── */
+    .tip {
+      padding: 16px 28px;
+      background: rgba(99, 102, 241, 0.03);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-dimmer);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      line-height: 1.5;
+    }
+    .tip svg {
+      width: 16px;
+      height: 16px;
+      stroke: var(--accent);
+      fill: none;
+      flex-shrink: 0;
+    }
+    .tip b { 
+      color: var(--text-dim); 
+    }
+    
+    .tip-shortcuts {
+      margin-left: auto;
+      display: flex;
+      gap: 6px;
+    }
+    .kbd {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: monospace;
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    /* ── Custom Toast Notification System ── */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background: rgba(13, 17, 38, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 20px;
+      border-radius: var(--radius-md);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transform: translateY(20px);
+      opacity: 0;
+      animation: slideIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      transition: opacity 0.3s, transform 0.3s;
+    }
+    
+    .toast.fade-out {
+      opacity: 0;
+      transform: translateY(-20px) scale(0.9);
+    }
+
+    .toast-success { border-color: rgba(16, 185, 129, 0.3); }
+    .toast-success svg { stroke: var(--hi-accent); }
+    .toast-error { border-color: rgba(239, 68, 68, 0.3); }
+    .toast-error svg { stroke: #ef4444; }
+    .toast-info { border-color: rgba(99, 102, 241, 0.3); }
+    .toast-info svg { stroke: var(--accent); }
+
+    @keyframes slideIn {
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* animations utility classes */
+    @keyframes fadeIn { 
+      from { opacity: 0; transform: translateY(4px); } 
+      to { opacity: 1; transform: translateY(0); } 
+    }
+    .fade-in { 
+      animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; 
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Canvas layer for trailing particles -->
+  <canvas id="canvas-particles"></canvas>
+
+  <header>
+    <div class="logo-container">
+      <div class="logo-icon">🌐</div>
+      <h1>LinguaSwift</h1>
+    </div>
+    <p class="subtitle">Premium Live Translation Engine</p>
+    <div class="lang-badges">
+      <span class="badge badge-en">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"></path><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+        English
+      </span>
+      <span class="badge-arrow">→</span>
+      <span class="badge badge-kn">ಕನ್ನಡ Kannada</span>
+      <span class="badge badge-hi">हिन्दी Hindi</span>
+    </div>
+  </header>
+
+  <div class="card-wrapper">
+    <div class="card">
+      
+      <!-- Suggestion chips (Quick inputs) -->
+      <div class="suggestions" id="suggestions">
+        <span class="suggestions-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+          Try:
+        </span>
+        <div class="suggestion-chip" onclick="useSuggestion(this)">Good morning, how are you?</div>
+        <div class="suggestion-chip" onclick="useSuggestion(this)">Thank you very much for your help</div>
+        <div class="suggestion-chip" onclick="useSuggestion(this)">Welcome to our beautiful country</div>
+        <div class="suggestion-chip" onclick="useSuggestion(this)">Have a wonderful day ahead</div>
+      </div>
+
+      <!-- User input section -->
+      <div class="input-section">
+        <div class="section-label">Source Text</div>
+        <div class="textarea-wrapper">
+          <textarea
+            id="inputText"
+            placeholder="Type or paste English content here to translate..."
+            spellcheck="true"
+            autocorrect="on"
+            rows="4"
+          ></textarea>
+        </div>
+        
+        <div class="input-footer">
+          <div class="char-counter-container">
+            <span class="char-count" id="charCount">0 / 1000 characters</span>
+            <div class="char-progress-bar">
+              <div class="char-progress-fill" id="charProgress"></div>
+            </div>
+          </div>
+          <button class="btn-clear" id="clearBtn" onclick="clearAll()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Core application status -->
+      <div class="status-bar" id="statusBar">
+        <div class="status-dot" id="statusDot"></div>
+        <span class="status-text" id="statusText">System Idle — Ready for inputs</span>
+      </div>
+
+      <!-- Main Translation Output Panel -->
+      <div class="translations">
+        <!-- Kannada Output Container -->
+        <div class="lang-block">
+          <div class="lang-header">
+            <div class="lang-name">
+              <span class="lang-dot-kn"></span>
+              <span style="color: var(--kn-accent)">ಕನ್ನಡ (Kannada)</span>
+            </div>
+            <div class="action-group">
+              <button class="btn-action" id="speakKn" onclick="speakText('kn')" title="Read Translation Aloud">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                Listen
+              </button>
+              <button class="btn-action" id="copyKn" onclick="copyText('kn')" title="Copy to Clipboard">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                Copy
+              </button>
+            </div>
+          </div>
+          <div class="translation-text kn-text" id="knText">
+            <span class="placeholder-text">Translation will render in Kannada...</span>
+          </div>
+          <div class="romanized" id="knRoman"></div>
+        </div>
+
+        <!-- Hindi Output Container -->
+        <div class="lang-block">
+          <div class="lang-header">
+            <div class="lang-name">
+              <span class="lang-dot-hi"></span>
+              <span style="color: var(--hi-accent)">हिन्दी (Hindi)</span>
+            </div>
+            <div class="action-group">
+              <button class="btn-action" id="speakHi" onclick="speakText('hi')" title="Read Translation Aloud">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                Listen
+              </button>
+              <button class="btn-action" id="copyHi" onclick="copyText('hi')" title="Copy to Clipboard">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                Copy
+              </button>
+            </div>
+          </div>
+          <div class="translation-text hi-text" id="hiText">
+            <span class="placeholder-text">Translation will render in Hindi...</span>
+          </div>
+          <div class="romanized" id="hiRoman"></div>
+        </div>
+      </div>
+
+      <!-- Interactive helpful tips & Shortcuts -->
+      <div class="tip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+        <span>Auto-translate fires after you stop typing. Interactive canvas trail matches cursor movements.</span>
+        <div class="tip-shortcuts">
+          <span>Copy Kn: <kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
+          <span>Copy Hi: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd></span>
+          <span>Clear: <kbd>Esc</kbd></span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    const input        = document.getElementById('inputText');
+    const knText       = document.getElementById('knText');
+    const hiText       = document.getElementById('hiText');
+    const knRoman      = document.getElementById('knRoman');
+    const hiRoman      = document.getElementById('hiRoman');
+    const statusDot    = document.getElementById('statusDot');
+    const statusText   = document.getElementById('statusText');
+    const charCount    = document.getElementById('charCount');
+    const charProgress = document.getElementById('charProgress');
+    const copyKnBtn    = document.getElementById('copyKn');
+    const copyHiBtn    = document.getElementById('copyHi');
+    const speakKnBtn   = document.getElementById('speakKn');
+    const speakHiBtn   = document.getElementById('speakHi');
+    const card         = document.querySelector('.card');
+
+    let debounceTimer = null;
+    let lastTranslated = '';
+    let knResult = '';
+    let hiResult = '';
+
+    // ── Toast Notification Manager ──
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast toast-${type}`;
+      
+      let icon = '';
+      if (type === 'success') {
+        icon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+      } else if (type === 'error') {
+        icon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`;
+      } else {
+        icon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`;
+      }
+      
+      toast.innerHTML = `${icon}<span>${message}</span>`;
+      container.appendChild(toast);
+      
+      // Auto dismiss after 3 seconds
+      setTimeout(() => {
+        toast.classList.add('fade-out');
+        toast.addEventListener('transitionend', () => {
+          toast.remove();
+        });
+      }, 3000);
+    }
+
+    // ── Mouse Movements & 3D Tilt Redesign ──
+    window.addEventListener('mousemove', (e) => {
+      // Body spotlight movement
+      document.body.style.setProperty('--mouse-x', `${e.clientX}px`);
+      document.body.style.setProperty('--mouse-y', `${e.clientY}px`);
+    });
+
+    card.addEventListener('mousemove', (e) => {
+      const rect = card.getBoundingClientRect();
+      const x = e.clientX - rect.left; // cursor coords relative to card
+      const y = e.clientY - rect.top;
+      
+      card.style.setProperty('--card-glow-x', `${x}px`);
+      card.style.setProperty('--card-glow-y', `${y}px`);
+
+      // 3D Tilt calculation (-0.5 to 0.5 ratio)
+      const rx = (x / rect.width) - 0.5;
+      const ry = (y / rect.height) - 0.5;
+      
+      const maxTilt = 4.5; // Degree limit
+      const tiltX = -ry * maxTilt;
+      const tiltY = rx * maxTilt;
+
+      card.style.transform = `perspective(1200px) rotateX(${tiltX}deg) rotateY(${tiltY}deg) scale3d(1.008, 1.008, 1.008)`;
+    });
+
+    card.addEventListener('mouseleave', () => {
+      card.style.transform = 'perspective(1200px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+      card.style.transition = 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
+    });
+
+    card.addEventListener('mouseenter', () => {
+      card.style.transition = 'transform 0.15s ease-out';
+    });
+
+    // ── Canvas-based Background Mouse Particle System ──
+    const canvas = document.getElementById('canvas-particles');
+    const ctx = canvas.getContext('2d');
+    
+    let particles = [];
+    const symbols = ['A', 'क', 'अ', '🌐', '✨', '文', '💬', '🗣️', '✍️', '⚡'];
+    const particleColors = ['#6366f1', '#a855f7', '#ec4899', '#f43f5e', '#f59e0b', '#10b981'];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    class Particle {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.symbol = symbols[Math.floor(Math.random() * symbols.length)];
+        this.color = particleColors[Math.floor(Math.random() * particleColors.length)];
+        this.size = Math.random() * 11 + 11; // 11px to 22px
+        this.speedX = (Math.random() - 0.5) * 2;
+        this.speedY = (Math.random() - 0.5) * 2 - 1; // Slight upwards drift
+        this.life = 1.0;
+        this.decay = Math.random() * 0.016 + 0.008; // Duration
+        this.angle = Math.random() * Math.PI * 2;
+        this.spin = (Math.random() - 0.5) * 0.04;
+      }
+
+      update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+        this.angle += this.spin;
+        this.life -= this.decay;
+      }
+
+      draw() {
+        ctx.save();
+        ctx.globalAlpha = this.life;
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        ctx.fillStyle = this.color;
+        ctx.font = `600 ${this.size}px 'Plus Jakarta Sans', sans-serif`;
+        ctx.fillText(this.symbol, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    let lastMouseX = null;
+    let lastMouseY = null;
+
+    window.addEventListener('mousemove', (e) => {
+      if (lastMouseX !== null && lastMouseY !== null) {
+        const dist = Math.hypot(e.clientX - lastMouseX, e.clientY - lastMouseY);
+        if (dist > 15) { // Spawn particle every 15px of movement
+          particles.push(new Particle(e.clientX, e.clientY));
+          lastMouseX = e.clientX;
+          lastMouseY = e.clientY;
+        }
+      } else {
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+      }
+    });
+
+    function renderParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        particles[i].update();
+        if (particles[i].life <= 0) {
+          particles.splice(i, 1);
+        } else {
+          particles[i].draw();
+        }
+      }
+      requestAnimationFrame(renderParticles);
+    }
+    renderParticles();
+
+    // ── Input & Character Counting Handler ──
+    input.addEventListener('input', () => {
+      // Auto-resize
+      input.style.height = 'auto';
+      input.style.height = Math.max(120, input.scrollHeight) + 'px';
+      
+      const len = input.value.length;
+      charCount.textContent = `${len} / 1000 characters`;
+      
+      // Update progress bar
+      const progressPercent = Math.min((len / 1000) * 100, 100);
+      charProgress.style.width = `${progressPercent}%`;
+      
+      if (len > 900) {
+        charProgress.classList.add('warning');
+      } else {
+        charProgress.classList.remove('warning');
+      }
+      
+      scheduleTranslate();
+    });
+
+    input.addEventListener('paste', () => {
+      clearTimeout(debounceTimer);
+      setTimeout(() => {
+        scheduleTranslate(true);
+      }, 50);
+    });
+
+    function scheduleTranslate(immediate = false) {
+      clearTimeout(debounceTimer);
+      const delay = immediate ? 0 : 600;
+      debounceTimer = setTimeout(translateAll, delay);
+    }
+
+    function setStatus(state, msg) {
+      statusDot.className = 'status-dot ' + state;
+      statusText.textContent = msg;
+    }
+
+    function showSkeleton(el) {
+      el.innerHTML = `
+        <div class="skeleton-container">
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+        </div>
+      `;
+    }
+
+    // ── API Integration ──
+    async function fetchTranslation(text, target) {
+      // Primary: MyMemory
+      try {
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|${target}&de=a@b.com`;
+        const res  = await fetch(url);
+        const data = await res.json();
+        if (data.responseStatus === 200 && data.responseData.translatedText) {
+          const translated = data.responseData.translatedText;
+          if (translated.toLowerCase() !== text.toLowerCase() && translated.length > 0) {
+            return translated;
+          }
+        }
+      } catch(e) { /* fallback */ }
+
+      // Secondary: Lingva Translate
+      try {
+        const langMap = { kn: 'kn', hi: 'hi' };
+        const url = `https://lingva.ml/api/v1/en/${langMap[target]}/${encodeURIComponent(text)}`;
+        const res  = await fetch(url);
+        const data = await res.json();
+        if (data.translation) return data.translation;
+      } catch(e) { /* fallback */ }
+
+      throw new Error('Translation failed');
+    }
+
+    async function translateAll() {
+      const text = input.value.trim();
+
+      if (!text) {
+        resetOutputs();
+        setStatus('', 'System Idle — Ready for inputs');
+        return;
+      }
+
+      if (text === lastTranslated) return;
+      lastTranslated = text;
+
+      setStatus('loading', 'Engines translating content...');
+      showSkeleton(knText);
+      showSkeleton(hiText);
+      knRoman.textContent = '';
+      hiRoman.textContent = '';
+
+      try {
+        const [kn, hi] = await Promise.all([
+          fetchTranslation(text, 'kn'),
+          fetchTranslation(text, 'hi')
+        ]);
+
+        knResult = kn;
+        hiResult = hi;
+
+        knText.innerHTML = '';
+        const knSpan = document.createElement('span');
+        knSpan.textContent = kn;
+        knSpan.className = 'fade-in';
+        knText.appendChild(knSpan);
+
+        hiText.innerHTML = '';
+        const hiSpan = document.createElement('span');
+        hiSpan.textContent = hi;
+        hiSpan.className = 'fade-in';
+        hiText.appendChild(hiSpan);
+
+        knRoman.textContent = `Length: ${kn.length} glyphs`;
+        hiRoman.textContent = `Length: ${hi.length} glyphs`;
+
+        const wordsCount = text.split(/\s+/).filter(Boolean).length;
+        setStatus('success', `Translated ${wordsCount} word(s) successfully`);
+      } catch (err) {
+        setStatus('error', 'Translation failed. Network connection error.');
+        knText.innerHTML = '<span class="placeholder-text">Unable to retrieve translation...</span>';
+        hiText.innerHTML = '<span class="placeholder-text">Unable to retrieve translation...</span>';
+        showToast('Translation error — check connection', 'error');
+      }
+    }
+
+    function resetOutputs() {
+      knResult = ''; 
+      hiResult = '';
+      knText.innerHTML = '<span class="placeholder-text">Translation will render in Kannada...</span>';
+      hiText.innerHTML = '<span class="placeholder-text">Translation will render in Hindi...</span>';
+      knRoman.textContent = '';
+      hiRoman.textContent = '';
+      charCount.textContent = '0 / 1000 characters';
+      charProgress.style.width = '0%';
+      lastTranslated = '';
+    }
+
+    function clearAll() {
+      input.value = '';
+      input.style.height = '120px';
+      resetOutputs();
+      setStatus('', 'System Idle — Ready for inputs');
+      showToast('Workspace cleared', 'info');
+      input.focus();
+    }
+
+    // ── Clipboard Copier ──
+    async function copyText(lang) {
+      const text = lang === 'kn' ? knResult : hiResult;
+      const btn  = lang === 'kn' ? copyKnBtn : copyHiBtn;
+      const label = lang === 'kn' ? 'Kannada' : 'Hindi';
+      
+      if (!text) {
+        showToast('Nothing to copy yet', 'info');
+        return;
+      }
+      
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.classList.add('copied');
+        btn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Copied
+        `;
+        showToast(`${label} translation copied!`, 'success');
+        
+        setTimeout(() => {
+          btn.classList.remove('copied');
+          btn.innerHTML = `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy
+          `;
+        }, 2000);
+      } catch (err) {
+        showToast('Failed to copy to clipboard', 'error');
+      }
+    }
+
+    // ── Text To Speech Voice Playback ──
+    function speakText(lang) {
+      const text = lang === 'kn' ? knResult : hiResult;
+      const btn  = lang === 'kn' ? speakKnBtn : speakHiBtn;
+      const targetLang = lang === 'kn' ? 'kn-IN' : 'hi-IN';
+      const label = lang === 'kn' ? 'Kannada' : 'Hindi';
+      
+      if (!text) {
+        showToast('No content to read out loud', 'info');
+        return;
+      }
+
+      if (btn.classList.contains('speaking')) {
+        window.speechSynthesis.cancel();
+        btn.classList.remove('speaking');
+        btn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+          Listen
+        `;
+        showToast('Playback stopped', 'info');
+        return;
+      }
+
+      // Reset speech
+      window.speechSynthesis.cancel();
+      
+      // Remove speaking state from other buttons
+      speakKnBtn.classList.remove('speaking');
+      speakHiBtn.classList.remove('speaking');
+      speakKnBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>Listen`;
+      speakHiBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>Listen`;
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = targetLang;
+      utterance.rate = 0.9; // Slightly slower for better articulation
+
+      // Get Voices and prioritize specific regional TTS languages if available
+      const voices = window.speechSynthesis.getVoices();
+      const matchedVoice = voices.find(v => v.lang.replace('_', '-').toLowerCase() === targetLang.toLowerCase());
+      if (matchedVoice) {
+        utterance.voice = matchedVoice;
+      }
+
+      btn.classList.add('speaking');
+      btn.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+        Reading
+      `;
+      showToast(`Speaking ${label} translation...`, 'info');
+
+      utterance.onend = () => {
+        btn.classList.remove('speaking');
+        btn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+          Listen
+        `;
+      };
+
+      utterance.onerror = () => {
+        btn.classList.remove('speaking');
+        btn.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+          Listen
+        `;
+        showToast('Audio synthesis failed on your system.', 'error');
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // ── Suggestion chips handler ──
+    function useSuggestion(el) {
+      input.value = el.textContent;
+      
+      // Auto-resize
+      input.style.height = 'auto';
+      input.style.height = Math.max(120, input.scrollHeight) + 'px';
+      
+      const len = input.value.length;
+      charCount.textContent = `${len} / 1000 characters`;
+      charProgress.style.width = `${(len / 1000) * 100}%`;
+      
+      scheduleTranslate(true);
+      input.focus();
+      
+      // Create quick particle bursts at the click position
+      const chipRect = el.getBoundingClientRect();
+      for (let i = 0; i < 5; i++) {
+        particles.push(new Particle(chipRect.left + chipRect.width/2, chipRect.top + chipRect.height/2));
+      }
+    }
+
+    // ── Keyboard Shortcuts Listener ──
+    window.addEventListener('keydown', (e) => {
+      // Escape -> Clear All
+      if (e.key === 'Escape' && document.activeElement === input) {
+        clearAll();
+        e.preventDefault();
+      }
+      
+      // Ctrl + Enter -> Copy Kannada
+      if (e.key === 'Enter' && e.ctrlKey && !e.shiftKey) {
+        copyText('kn');
+        e.preventDefault();
+      }
+      
+      // Ctrl + Shift + Enter -> Copy Hindi
+      if (e.key === 'Enter' && e.ctrlKey && e.shiftKey) {
+        copyText('hi');
+        e.preventDefault();
+      }
+    });
+
+    // Warm up speech voices array (async in some browsers)
+    if (typeof speechSynthesis !== 'undefined' && speechSynthesis.onvoiceschanged !== undefined) {
+      speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+    }
+  </script>
+</body>
+</html>
